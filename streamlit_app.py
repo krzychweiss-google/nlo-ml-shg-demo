@@ -1,7 +1,9 @@
 """Public, composition-based screening with the published LightGBM models."""
 
 from html import escape
+import logging
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 
 import streamlit as st
 
@@ -81,7 +83,14 @@ with form_column:
                     st.session_state.prediction = predict(formula, database, domain)
             except ValueError as exc:
                 st.error(str(exc))
-            except ModelUnavailableError:
+            except ModelUnavailableError as exc:
+                cause = exc.__cause__
+                detail = cause.reason if isinstance(cause, URLError) else cause
+                logging.getLogger(__name__).warning(
+                    "LightGBM inference failed for %s / %s: %s [cause=%s, http_status=%s]",
+                    database, domain, exc, type(detail).__name__,
+                    cause.code if isinstance(cause, HTTPError) else None,
+                )
                 st.error("The selected model is temporarily unavailable. Please try again.")
 
 with result_column:
